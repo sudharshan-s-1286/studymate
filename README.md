@@ -10,10 +10,10 @@ The RAG pipeline is real: no keyword matching and no hardcoded answers.
 PDF upload
    -> PDFBox text extraction (per page)
    -> text chunking (1000 chars, 200 chars overlap, page number kept)
-   -> Ollama embeddings (nomic-embed-text)
+   -> Gemini embeddings (gemini-embedding-001)
    -> Spring AI SimpleVectorStore (cosine similarity)
    -> similarity search for the question
-   -> Ollama chat model (llama3.2) answers from the retrieved context
+   -> Gemini chat model (gemini-2.5-flash) answers from the retrieved context
 ```
 
 ## Tech stack
@@ -21,11 +21,11 @@ PDF upload
 | Part      | Technology                                                        |
 |-----------|-------------------------------------------------------------------|
 | Backend   | Java 17, Spring Boot 3.5.16, Spring Web, Spring Data JPA, Maven    |
-| AI / RAG  | Spring AI 1.0.9 (Ollama chat + embeddings, SimpleVectorStore)      |
+| AI / RAG  | Spring AI 1.1.8 (Gemini chat + embeddings, SimpleVectorStore)      |
 | PDF       | Apache PDFBox 3.0.8                                               |
 | Database  | H2 (file based, document metadata + chunk ids)                    |
 | Frontend  | React 18, Vite 5, JavaScript, Axios, plain CSS                    |
-| LLM       | Ollama, running on your own computer                              |
+| LLM       | Google Gemini API (API key from Google AI Studio)                 |
 
 ## Project structure
 
@@ -60,34 +60,35 @@ Install these:
 1. **Java 17 or newer** – check with `java -version`.
 2. **Maven 3.9+** – check with `mvn -v`. (Or use the Maven wrapper if your IDE has one.)
 3. **Node.js 18+ and npm** – check with `node -v` and `npm -v`.
-4. **Ollama** – download from <https://ollama.com/download> and install it.
+4. **A Gemini API key** – get one for free at <https://aistudio.google.com/app/apikey>.
 
-### Download the models
+### Set the API key
 
-Open PowerShell or Command Prompt and run:
+The backend reads the key from the `GEMINI_API_KEY` environment variable. Do not put the
+key in a file that goes to git.
 
-```bat
-ollama pull llama3.2
-ollama pull nomic-embed-text
+Windows PowerShell (current window only):
+
+```powershell
+$env:GEMINI_API_KEY = "your-key-here"
 ```
 
-- `llama3.2` (~2 GB) is the chat model.
-- `nomic-embed-text` (~270 MB) is the embedding model.
+Git Bash:
 
-Ollama runs a local service at `http://localhost:11434`. The desktop app starts it
-automatically. To start it by hand, run `ollama serve`.
-
-Test it:
-
-```bat
-ollama list
-curl http://localhost:11434/api/tags
+```bash
+export GEMINI_API_KEY="your-key-here"
 ```
+
+The key is used for two models:
+
+- `gemini-2.5-flash` makes the answer.
+- `gemini-embedding-001` makes the vectors for the chunks and the question.
 
 ## Run the backend
 
 ```bat
 cd studymate\backend
+set GEMINI_API_KEY=your-key-here
 mvn spring-boot:run
 ```
 
@@ -121,7 +122,8 @@ The backend accepts requests from any `localhost` port.
 
 ### Good to know
 
-- The first question is slow, because Ollama loads the model into memory.
+- Each question calls the Gemini API, so you need an internet connection and a valid key.
+- A free API key has a request limit per minute. A large PDF sends many embedding requests.
 - Scanned PDFs without a text layer cannot be read. StudyMate shows a clear error and marks
   the document **Failed**.
 - A password-protected PDF is rejected with a clear error.
@@ -135,23 +137,23 @@ environment variables:
 
 | Variable                         | Default                        | Meaning                              |
 |----------------------------------|--------------------------------|--------------------------------------|
-| `OLLAMA_BASE_URL`                | `http://localhost:11434`       | Ollama URL                           |
-| `OLLAMA_CHAT_MODEL`              | `llama3.2`                     | Chat model name                      |
-| `OLLAMA_EMBEDDING_MODEL`         | `nomic-embed-text`             | Embedding model name                 |
-| `OLLAMA_TEMPERATURE`             | `0.2`                          | Chat temperature                     |
+| `GEMINI_API_KEY`                 | (none, required)               | API key from Google AI Studio        |
+| `GEMINI_CHAT_MODEL`              | `gemini-2.5-flash`             | Chat model name                      |
+| `GEMINI_EMBEDDING_MODEL`         | `gemini-embedding-001`         | Embedding model name                 |
+| `GEMINI_TEMPERATURE`             | `0.2`                          | Chat temperature                     |
 | `STUDYMATE_STORAGE_DIR`          | `./data/uploads`               | Uploaded PDF folder                  |
 | `STUDYMATE_VECTOR_STORE_FILE`    | `./data/vector-store.json`     | Saved vectors                        |
 | `STUDYMATE_CHUNK_SIZE`           | `1000`                         | Characters per chunk                 |
 | `STUDYMATE_CHUNK_OVERLAP`        | `200`                          | Shared characters between chunks     |
 | `STUDYMATE_TOP_K`                | `5`                            | Chunks retrieved per question        |
-| `STUDYMATE_SIMILARITY_THRESHOLD` | `0.25`                         | Minimum similarity score             |
+| `STUDYMATE_SIMILARITY_THRESHOLD` | `0.6`                          | Minimum similarity score             |
 | `MAX_UPLOAD_SIZE`                | `20MB`                         | Largest upload accepted              |
 | `SERVER_PORT`                    | `8080`                         | Backend port                         |
 
 Example for Windows PowerShell:
 
 ```powershell
-$env:OLLAMA_CHAT_MODEL = "mistral"
+$env:GEMINI_CHAT_MODEL = "gemini-2.5-pro"
 mvn spring-boot:run
 ```
 
@@ -239,7 +241,7 @@ Every error has the same shape:
 | 404    | unknown document id                                        |
 | 413    | file larger than `MAX_UPLOAD_SIZE`                         |
 | 422    | corrupt, password-protected or image-only PDF              |
-| 503    | Ollama is not running or a model is missing                |
+| 503    | the Gemini API key is missing or wrong, or the API failed  |
 
 ## Tests
 
@@ -259,29 +261,36 @@ The suite covers:
 
 ## Verified on this computer
 
-Tested with Ollama 0.40.21, `llama3.2` and `nomic-embed-text`, on Windows 11 (Git Bash).
+Tested on Windows 11 (Git Bash) with Spring AI 1.1.8 and the Gemini API.
 
 | Check                                    | Result |
 |------------------------------------------|--------|
 | `mvn test`                               | 25 tests pass |
+| `mvn package`                            | Fat jar builds, `target/studymate-backend-1.0.0.jar` |
+
+Earlier, with the local Ollama version of the pipeline, these checks also passed:
+
+| Check                                    | Result |
+|------------------------------------------|--------|
 | Upload of a 3-page text PDF              | 201, 3 pages, 3 chunks, status READY |
 | PDF file and chunks saved on disk        | `data/uploads/` and `data/vector-store.json` (3 vectors) |
 | Question about a fact in the PDF         | Correct answer, sources with file name and page |
 | Question that the PDF cannot answer      | Fixed "could not find" answer |
 | Ask with an unknown `documentId`         | 404 JSON error |
-| Delete a document                        | 204, PDF file removed, its 3 vectors removed |
+| Delete a document                        | 204, PDF file removed, its vectors removed |
 | Restart the backend                      | Vector store reloaded, document still answers |
 | UI in the browser                        | Upload list, question, answer and source chips shown |
 
-First question after a restart takes about 4 minutes on a CPU-only machine, because Ollama
-loads `llama3.2` into memory. Later questions take a few seconds.
+The same live checks with a Gemini key were not run on this computer. Run the steps above
+with your own key to confirm them.
 
 ## Troubleshooting
 
 | Problem                                                | Fix                                                                 |
 |--------------------------------------------------------|---------------------------------------------------------------------|
-| `The AI model did not answer...` (503)                 | Start Ollama (`ollama serve`) and check `ollama list`.              |
-| `model "nomic-embed-text" not found`                   | `ollama pull nomic-embed-text`                                      |
+| `The AI model did not answer...` (503)                 | Check `GEMINI_API_KEY` and the internet connection.                 |
+| `API key not valid` or `401`                           | Make a new key at <https://aistudio.google.com/app/apikey>.         |
+| `429` quota error                                      | Wait a minute, or use a paid key. Free keys have a request limit.   |
 | `Cannot reach the StudyMate backend`                   | Start the backend on port 8080.                                     |
 | `No text could be extracted`                           | The PDF is a scan. Use a PDF with a text layer.                     |
 | Port 8080 is busy                                      | Set `SERVER_PORT=8081` and change the Vite proxy target.            |

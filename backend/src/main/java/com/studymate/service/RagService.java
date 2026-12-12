@@ -44,7 +44,7 @@ public class RagService {
     }
 
     /**
-     * Embeds every chunk with Ollama and adds it to the vector store.
+     * Embeds every chunk with the Gemini embedding model and adds it to the vector store.
      */
     public void ingest(List<TextChunk> chunks) {
         if (chunks.isEmpty()) {

@@ -12,7 +12,7 @@ import com.studymate.exception.DocumentNotFoundException;
 import com.studymate.repository.DocumentRepository;
 
 /**
- * Answers a question from the PDFs: find context with vector search, then ask Ollama.
+ * Answers a question from the PDFs: find context with vector search, then ask Gemini.
  */
 @Service
 public class ChatService {
@@ -98,7 +98,7 @@ public class ChatService {
             return answer.trim();
         } catch (Exception ex) {
             throw new com.studymate.exception.AiServiceException(
-                    "The AI model did not answer. Check that Ollama is running and the models are downloaded.",
+                    "The AI model did not answer. Check the GEMINI_API_KEY value and the internet connection.",
                     ex);
         }
     }

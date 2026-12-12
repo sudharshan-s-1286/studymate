@@ -24,15 +24,21 @@ spring:
       max-file-size: ${MAX_UPLOAD_SIZE:20MB}
       max-request-size: ${MAX_UPLOAD_SIZE:20MB}
   ai:
-    ollama:
-      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
-      chat:
-        options:
-          model: ${OLLAMA_CHAT_MODEL:llama3.2}
-          temperature: ${OLLAMA_TEMPERATURE:0.2}
+    model:
+      chat: google-genai
       embedding:
-        options:
-          model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
+        text: google-genai
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:}
+        chat:
+          options:
+            model: ${GEMINI_CHAT_MODEL:gemini-2.5-flash}
+            temperature: ${GEMINI_TEMPERATURE:0.2}
+        embedding:
+          text:
+            options:
+              model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
 
 studymate:
   storage-dir: ${STUDYMATE_STORAGE_DIR:./data/uploads}
@@ -40,7 +46,7 @@ studymate:
   chunk-size: ${STUDYMATE_CHUNK_SIZE:1000}
   chunk-overlap: ${STUDYMATE_CHUNK_OVERLAP:200}
   top-k: ${STUDYMATE_TOP_K:5}
-  similarity-threshold: ${STUDYMATE_SIMILARITY_THRESHOLD:0.25}
+  similarity-threshold: ${STUDYMATE_SIMILARITY_THRESHOLD:0.6}
   max-file-size: ${MAX_UPLOAD_SIZE:20MB}
 
 logging:

@@ -5,6 +5,7 @@ frontend/dist/
 
 # Runtime data (PDFs, H2 database, saved vectors)
 backend/data/
+backend/data-*/
 
 # IDE and OS
 .idea/

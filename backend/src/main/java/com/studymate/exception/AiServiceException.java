@@ -1,7 +1,7 @@
 package com.studymate.exception;
 
 /**
- * The local AI model (Ollama) could not answer, for example because it is not running.
+ * The AI model (Gemini) could not answer, for example because the API key is wrong.
  */
 public class AiServiceException extends RuntimeException {
 
